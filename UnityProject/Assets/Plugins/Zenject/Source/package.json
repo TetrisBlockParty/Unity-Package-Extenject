@@ -1,8 +1,8 @@
 {
   "name": "com.svermeulen.extenject",
-  "version": "9.2.0",
-  "displayName": "Extenject",
-  "description": "Dependency Injection Framework for Unity3D",
+  "version": "9.2.1",
+  "displayName": "Extenject for TBP",
+  "description": "Dependency Injection Framework for Unity3D, adapted for TBP project",
   "unity": "2019.3",
   "keywords": [
     "extenject"
