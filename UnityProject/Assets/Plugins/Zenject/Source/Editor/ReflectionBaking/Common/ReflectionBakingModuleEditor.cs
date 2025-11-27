@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using ModestTree;
 using Zenject.Internal;
@@ -80,10 +79,7 @@ namespace Zenject.ReflectionBaking
                 {
                     Log.Warn("Could not find actual type for type '{0}', skipping", typeDef.FullName);
                     continue;
-                } 
-                
-                if (actualType.HasAttribute<CompilerGeneratedAttribute>())
-                    continue;
+                }
 
                 if (TryEditType(typeDef, actualType))
                 {
@@ -132,7 +128,8 @@ namespace Zenject.ReflectionBaking
         {
             if (actualType.IsEnum || actualType.IsValueType || actualType.IsInterface
                 || actualType.HasAttribute<NoReflectionBakingAttribute>()
-                || IsStaticClass(actualType) || actualType.DerivesFromOrEqual<Delegate>() || actualType.DerivesFromOrEqual<Attribute>())
+                || IsStaticClass(actualType) || actualType.DerivesFromOrEqual<Delegate>() || actualType.DerivesFromOrEqual<Attribute>()
+                || IsCompilerGenerated(actualType))
             {
                 return false;
             }
@@ -170,6 +167,15 @@ namespace Zenject.ReflectionBaking
         {
             // Apparently this is unique to static classes
             return type.IsAbstract && type.IsSealed;
+        }
+
+        static bool IsCompilerGenerated(Type type)
+        {
+            // Skip compiler-generated types like async state machines, lambdas, etc.
+            // These cause IL2CPP errors and don't need dependency injection
+            return type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false)
+                || type.Name.Contains("<")
+                || type.Name.Contains(">");
         }
 
         // We are already processed if our static constructor calls TypeAnalyzer
@@ -630,10 +636,30 @@ namespace Zenject.ReflectionBaking
             {
                 instructions.Add(Instruction.Create(OpCodes.Ldstr, (string)identifier));
             }
+            else if (identifier is bool)
+            {
+                instructions.Add(Instruction.Create((bool)identifier ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0));
+                instructions.Add(Instruction.Create(OpCodes.Box, _module.Import(typeof(bool))));
+            }
             else if (identifier is int)
             {
                 instructions.Add(Instruction.Create(OpCodes.Ldc_I4, (int)identifier));
                 instructions.Add(Instruction.Create(OpCodes.Box, _module.Import(typeof(int))));
+            }
+            else if (identifier is float)
+            {
+                instructions.Add(Instruction.Create(OpCodes.Ldc_R4, (float)identifier));
+                instructions.Add(Instruction.Create(OpCodes.Box, _module.Import(typeof(float))));
+            }
+            else if (identifier is double)
+            {
+                instructions.Add(Instruction.Create(OpCodes.Ldc_R8, (double)identifier));
+                instructions.Add(Instruction.Create(OpCodes.Box, _module.Import(typeof(double))));
+            }
+            else if (identifier is long)
+            {
+                instructions.Add(Instruction.Create(OpCodes.Ldc_I8, (long)identifier));
+                instructions.Add(Instruction.Create(OpCodes.Box, _module.Import(typeof(long))));
             }
             else if (identifier.GetType().IsEnum)
             {
